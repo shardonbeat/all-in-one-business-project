@@ -14,6 +14,7 @@ const STORAGE_KEYS = {
   ADJUSTMENTS: 'bm_adjustments_ve_v2',
   USERS: 'bm_users_ve_v2',
   SHIFTS: 'bm_shifts_ve_v2',
+  HELD_ORDERS: 'bm_held_orders_ve',
   EXCHANGE_RATE: 'bm_exchange_rate_ve',
   SETTINGS: 'bm_settings_ve'
 };
@@ -551,6 +552,29 @@ class StoreManager {
     shift.notes = notes;
     this.saveShifts(shifts);
     return shift;
+  }
+
+  // ── Gestión de Cuentas / Tickets en Espera (Pausados) ───────
+  static getHeldOrders() {
+    return this.get(STORAGE_KEYS.HELD_ORDERS, []);
+  }
+
+  static saveHeldOrders(orders) {
+    this.set(STORAGE_KEYS.HELD_ORDERS, orders);
+  }
+
+  static addHeldOrder(order) {
+    const list = this.getHeldOrders();
+    list.unshift(order);
+    this.saveHeldOrders(list);
+    return list;
+  }
+
+  static removeHeldOrder(id) {
+    let list = this.getHeldOrders();
+    list = list.filter(o => o.id !== id);
+    this.saveHeldOrders(list);
+    return list;
   }
 }
 

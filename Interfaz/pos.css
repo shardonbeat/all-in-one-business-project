@@ -515,3 +515,101 @@
   font-weight: 800;
   font-family: var(--font-mono);
 }
+
+/* ── Carpeta de Cuentas en Espera (Tickets Pausados) ────────── */
+.held-orders-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.held-orders-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 16px;
+  text-align: center;
+  background-color: var(--bg-app);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  gap: 10px;
+}
+
+.held-order-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  transition: all 120ms ease;
+}
+
+.held-order-card:hover {
+  border-color: var(--border-dark);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.06);
+}
+
+.held-order-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.held-order-client {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-main);
+}
+
+.held-order-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.held-order-total-badge {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.held-order-total-usd {
+  font-size: 14px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--primary-700);
+}
+
+.held-order-total-ves {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.held-order-items-preview {
+  font-size: 11px;
+  color: var(--text-secondary);
+  background-color: var(--bg-app);
+  border-radius: 4px;
+  padding: 6px 10px;
+  line-height: 1.4;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.held-order-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-color);
+}

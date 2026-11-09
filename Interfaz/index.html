@@ -262,9 +262,15 @@
                     <div class="cart-title" style="margin-bottom: 0;">Ticket de venta</div>
                     <span id="pos-cart-count" class="badge badge-neutral">0 artículos</span>
                   </div>
-                  <button type="button" class="btn btn-sm btn-secondary btn-icon" onclick="App.clearCart()" title="Limpiar ticket actual">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                  </button>
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <button type="button" class="btn btn-sm btn-secondary" id="pos-held-orders-btn" onclick="App.openHeldOrdersModal()" title="Abrir carpeta de cuentas en espera" style="gap: 5px; font-size: 11px; padding: 4px 8px;">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                      <span id="pos-held-orders-count-text">Carpeta (0)</span>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-secondary btn-icon" onclick="App.clearCart()" title="Limpiar ticket actual">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    </button>
+                  </div>
                 </div>
                 <div class="client-picker-row">
                   <select id="pos-client-select" class="select-field"></select>
@@ -296,10 +302,16 @@
                   <span class="text-muted">Total en bolívares (BCV):</span>
                   <span class="font-mono font-bold" id="pos-summary-ves" style="color: var(--primary-700);">Bs. 0,00</span>
                 </div>
-                <button class="btn btn-primary btn-checkout" id="pos-checkout-btn" disabled onclick="App.openCheckoutModal()">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                  Cobrar factura (F4)
-                </button>
+                <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 4px;">
+                  <button class="btn btn-primary btn-checkout" id="pos-checkout-btn" disabled onclick="App.openCheckoutModal()" style="margin-top: 0;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    Cobrar factura (F4)
+                  </button>
+                  <button type="button" class="btn btn-secondary" id="pos-hold-btn" onclick="App.holdCurrentCart()" title="Archivar ticket en la carpeta de espera" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; font-weight: 600;" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+                    Pausar
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1180,6 +1192,32 @@
           <button type="submit" class="btn btn-primary">Guardar tasa</button>
         </div>
       </form>
+    </div>
+  </dialog>
+
+  <!-- Modal de Carpeta de Cuentas en Espera -->
+  <dialog id="held-orders-dialog" class="modal-dialog">
+    <div class="modal-content" style="max-width: 640px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <h3 class="modal-title">Carpeta de cuentas en espera</h3>
+        </div>
+        <button class="modal-close" onclick="document.getElementById('held-orders-dialog').close()" aria-label="Cerrar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" style="padding: 16px;">
+        <p class="text-sm text-muted mb-3" style="margin-top: 0;">
+          Tickets pausados para permitir la atención de otros clientes en cola. Seleccione uno para reanudar el cobro en mostrador.
+        </p>
+        <div id="held-orders-list" class="held-orders-container">
+          <!-- Renderizado dinámicamente -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('held-orders-dialog').close()">Cerrar</button>
+      </div>
     </div>
   </dialog>
 

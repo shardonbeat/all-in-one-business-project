@@ -75,6 +75,7 @@ const App = {
     this.applyRolePermissions();
     this.startLiveClock();
     this.updateExchangeRateUI();
+    this.updateHeldOrdersCount();
     this.navigate(this.currentView);
   },
 
@@ -770,6 +771,7 @@ const App = {
     const itemsList = document.getElementById('pos-cart-items-list');
     const emptyNotice = document.getElementById('pos-cart-empty');
     const checkoutBtn = document.getElementById('pos-checkout-btn');
+    const holdBtn = document.getElementById('pos-hold-btn');
     const itemsCountBadge = document.getElementById('pos-cart-count');
 
     if (!itemsList) return;
@@ -778,13 +780,16 @@ const App = {
       if (emptyNotice) emptyNotice.style.display = 'flex';
       itemsList.innerHTML = '';
       if (checkoutBtn) checkoutBtn.disabled = true;
+      if (holdBtn) holdBtn.disabled = true;
       if (itemsCountBadge) itemsCountBadge.textContent = '0 artículos';
       this.updateCartSummary(0, 0, 0);
+      this.updateHeldOrdersCount();
       return;
     }
 
     if (emptyNotice) emptyNotice.style.display = 'none';
     if (checkoutBtn) checkoutBtn.disabled = false;
+    if (holdBtn) holdBtn.disabled = false;
 
     const totalItems = this.cart.reduce((a, b) => a + b.qty, 0);
     if (itemsCountBadge) itemsCountBadge.textContent = `${totalItems} ${totalItems === 1 ? 'artículo' : 'artículos'}`;
@@ -818,6 +823,167 @@ const App = {
     if (subtotalEl) subtotalEl.textContent = formatUSD(subtotal);
     if (totalEl) totalEl.textContent = formatUSD(total);
     if (vesEl) vesEl.textContent = formatVES(total);
+  },
+
+  // ── Gestión de Carpeta de Cuentas en Espera (Tickets Pausados) ────
+  updateHeldOrdersCount() {
+    const orders = StoreManager.getHeldOrders();
+    const btnText = document.getElementById('pos-held-orders-count-text');
+    const btn = document.getElementById('pos-held-orders-btn');
+    if (btnText) {
+      btnText.textContent = `Carpeta (${orders.length})`;
+    }
+    if (btn) {
+      if (orders.length > 0) {
+        btn.classList.remove('btn-secondary');
+        btn.classList.add('btn-primary');
+        btn.style.boxShadow = '0 1px 3px rgba(21, 128, 61, 0.25)';
+      } else {
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-secondary');
+        btn.style.boxShadow = 'none';
+      }
+    }
+  },
+
+  holdCurrentCart() {
+    if (this.cart.length === 0) {
+      this.showToast('No hay artículos en el ticket para archivar.', 'warning');
+      return;
+    }
+
+    const clientSelect = document.getElementById('pos-client-select');
+    const selectedClientId = clientSelect ? parseInt(clientSelect.value) : 1;
+    const clients = StoreManager.getClients();
+    const client = clients.find(c => c.id === selectedClientId) || clients[0] || { id: 1, name: 'Cliente de mostrador' };
+
+    const subtotal = this.cart.reduce((a, b) => a + b.subtotal, 0);
+
+    const heldOrder = {
+      id: Date.now(),
+      clientId: client.id,
+      clientName: client.name,
+      clientDoc: client.document || '',
+      items: JSON.parse(JSON.stringify(this.cart)),
+      subtotal: subtotal,
+      createdAt: new Date().toISOString(),
+      cashier: this.currentUser?.name || 'Cajero'
+    };
+
+    StoreManager.addHeldOrder(heldOrder);
+    this.cart = [];
+    this.renderCart();
+    this.updateHeldOrdersCount();
+    this.showToast(`Ticket archivado en espera (${client.name}).`, 'success');
+  },
+
+  openHeldOrdersModal() {
+    this.renderHeldOrdersList();
+    const modal = document.getElementById('held-orders-dialog');
+    if (modal) modal.showModal();
+  },
+
+  renderHeldOrdersList() {
+    const container = document.getElementById('held-orders-list');
+    if (!container) return;
+
+    const orders = StoreManager.getHeldOrders();
+    if (orders.length === 0) {
+      container.innerHTML = `
+        <div class="held-orders-empty">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <div>
+            <div style="font-weight: 600; color: var(--text-main);">No hay cuentas en espera</div>
+            <div style="font-size: 12px; margin-top: 2px;">Puede pausar tickets activos usando el botón "Pausar" en el mostrador.</div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = orders.map(order => {
+      const date = new Date(order.createdAt);
+      const timeStr = date.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+      const dateStr = date.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit' });
+      const totalItems = order.items.reduce((acc, it) => acc + (it.qty || 1), 0);
+      const itemsSummary = order.items.map(it => `${it.qty}x ${it.name}`).join(', ');
+
+      return `
+        <div class="held-order-card" id="held-card-${order.id}">
+          <div class="held-order-top">
+            <div>
+              <div class="held-order-client">${order.clientName} ${order.clientDoc ? `<span class="text-xs text-muted">(${order.clientDoc})</span>` : ''}</div>
+              <div class="held-order-meta">
+                <span>${dateStr} a las ${timeStr}</span> · 
+                <span>Cajero: ${order.cashier}</span> · 
+                <span>${totalItems} ${totalItems === 1 ? 'artículo' : 'artículos'}</span>
+              </div>
+            </div>
+            <div class="held-order-total-badge">
+              <div class="held-order-total-usd">${formatUSD(order.subtotal)}</div>
+              <div class="held-order-total-ves">${formatVES(order.subtotal)}</div>
+            </div>
+          </div>
+
+          <div class="held-order-items-preview" title="${itemsSummary}">
+            <strong>Artículos:</strong> ${itemsSummary}
+          </div>
+
+          <div class="held-order-actions">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="App.deleteHeldOrder(${order.id})" title="Descartar permanentemente este ticket" style="font-size: 11px; padding: 4px 8px; color: var(--status-error-text);">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              Descartar
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="App.restoreHeldOrder(${order.id})" style="font-size: 11px; padding: 4px 12px; gap: 4px;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+              Recuperar al mostrador
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  },
+
+  restoreHeldOrder(id) {
+    const orders = StoreManager.getHeldOrders();
+    const order = orders.find(o => o.id === id);
+    if (!order) return;
+
+    if (this.cart.length > 0) {
+      const shouldHoldCurrent = confirm('Actualmente tiene artículos en el ticket activo.\n\n¿Desea archivar el ticket actual a la carpeta de espera antes de cargar el seleccionado?\n\n(Aceptar: archiva el actual y carga el seleccionado. Cancelar: pregunta si desea descartar el actual).');
+      if (shouldHoldCurrent) {
+        this.holdCurrentCart();
+      } else {
+        const shouldDiscard = confirm('¿Desea descartar los artículos actuales del mostrador para abrir este ticket?');
+        if (!shouldDiscard) return;
+      }
+    }
+
+    const clientSelect = document.getElementById('pos-client-select');
+    if (clientSelect && order.clientId) {
+      clientSelect.value = order.clientId;
+    }
+
+    this.cart = JSON.parse(JSON.stringify(order.items));
+    StoreManager.removeHeldOrder(id);
+
+    this.renderCart();
+    this.updateHeldOrdersCount();
+
+    const modal = document.getElementById('held-orders-dialog');
+    if (modal) modal.close();
+
+    this.showToast(`Ticket de ${order.clientName} cargado en el mostrador.`, 'success');
+  },
+
+  deleteHeldOrder(id) {
+    if (!confirm('¿Está seguro de que desea descartar este ticket en espera?')) {
+      return;
+    }
+    StoreManager.removeHeldOrder(id);
+    this.renderHeldOrdersList();
+    this.updateHeldOrdersCount();
+    this.showToast('Ticket eliminado de la carpeta de espera.', 'info');
   },
 
   openCheckoutModal() {
